@@ -1,0 +1,1365 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Stats Viewer</title>
+  <style>
+    :root {
+      --bg1: #04111f;
+      --bg2: #071d35;
+      --card: rgba(10, 20, 38, 0.72);
+      --card-border: rgba(255, 255, 255, 0.08);
+      --text: #eaf2ff;
+      --muted: #9bb0cc;
+      --accent: #4aa3ff;
+      --accent2: #1f6feb;
+      --shadow: 0 24px 60px rgba(0, 0, 0, 0.35);
+      --radius: 22px;
+    }
+
+    * { box-sizing: border-box; }
+
+    html, body {
+      margin: 0;
+      min-height: 100%;
+      font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      color: var(--text);
+      background:
+        radial-gradient(circle at top left, rgba(74,163,255,0.28), transparent 32%),
+        radial-gradient(circle at top right, rgba(31,111,235,0.22), transparent 28%),
+        linear-gradient(135deg, var(--bg1), var(--bg2));
+      overflow-x: hidden;
+    }
+
+    body::before {
+      content: "";
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      background-image:
+        linear-gradient(rgba(255,255,255,0.03) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(255,255,255,0.03) 1px, transparent 1px);
+      background-size: 38px 38px;
+      mask-image: linear-gradient(to bottom, rgba(0,0,0,0.55), transparent 85%);
+      opacity: 0.18;
+    }
+
+    .wrap {
+      width: min(1400px, calc(100% - 28px));
+      margin: 24px auto 36px;
+      position: relative;
+      z-index: 1;
+    }
+
+    .hero {
+      display: grid;
+      grid-template-columns: 1.15fr 0.85fr;
+      gap: 16px;
+      align-items: stretch;
+      margin-bottom: 16px;
+    }
+
+    .panel, .card {
+      background: var(--card);
+      border: 1px solid var(--card-border);
+      border-radius: var(--radius);
+      box-shadow: var(--shadow);
+      backdrop-filter: blur(16px);
+    }
+
+    .panel {
+      padding: 22px;
+      position: relative;
+      overflow: hidden;
+      animation: rise 0.6s ease both;
+    }
+
+    .panel::after {
+      content: "";
+      position: absolute;
+      inset: auto -15% -45% auto;
+      width: 240px;
+      height: 240px;
+      border-radius: 50%;
+      background: radial-gradient(circle, rgba(74,163,255,0.18), transparent 70%);
+      filter: blur(8px);
+      pointer-events: none;
+    }
+
+    .title {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .title h1 {
+      margin: 0;
+      font-size: clamp(28px, 3vw, 42px);
+      letter-spacing: 0.2px;
+      line-height: 1.05;
+    }
+
+    .title p {
+      margin: 0;
+      color: var(--muted);
+      max-width: 72ch;
+      line-height: 1.5;
+    }
+
+    .stats-mini {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 12px;
+      margin-top: 18px;
+    }
+
+    .mini {
+      padding: 14px;
+      border-radius: 18px;
+      background: rgba(255,255,255,0.04);
+      border: 1px solid rgba(255,255,255,0.06);
+    }
+
+    .mini .label {
+      color: var(--muted);
+      font-size: 12px;
+      text-transform: uppercase;
+      letter-spacing: .08em;
+    }
+
+    .mini .value {
+      font-size: 22px;
+      font-weight: 800;
+      margin-top: 6px;
+    }
+
+    .toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      margin-top: 18px;
+      align-items: center;
+    }
+
+    .btn {
+      appearance: none;
+      border: 0;
+      cursor: pointer;
+      transition: transform .18s ease, box-shadow .18s ease, opacity .18s ease, background .18s ease;
+      background: linear-gradient(180deg, #111, #050505);
+      color: var(--text);
+      padding: 12px 16px;
+      min-height: 46px;
+      border-radius: 14px;
+      box-shadow: 0 10px 25px rgba(0,0,0,.22);
+      border: 1px solid rgba(255,255,255,0.08);
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      font-weight: 700;
+    }
+
+    .btn:hover { transform: translateY(-1px); box-shadow: 0 14px 28px rgba(0,0,0,.28); }
+    .btn:active { transform: translateY(0px) scale(0.99); }
+    .btn.primary { background: linear-gradient(135deg, var(--accent2), var(--accent)); }
+    .btn.ghost { background: rgba(255,255,255,0.06); }
+
+    .card {
+      padding: 18px;
+      animation: rise 0.7s ease both;
+    }
+
+    .search-row {
+      display: grid;
+      grid-template-columns: 1fr auto;
+      gap: 12px;
+      margin-bottom: 14px;
+    }
+
+    .field label {
+      display: block;
+      margin-bottom: 8px;
+      font-size: 12px;
+      color: var(--muted);
+      text-transform: uppercase;
+      letter-spacing: .08em;
+    }
+
+    .field input {
+      width: 100%;
+      background: rgba(4, 10, 20, 0.78);
+      color: var(--text);
+      border: 1px solid rgba(255,255,255,0.08);
+      border-radius: 14px;
+      padding: 13px 14px;
+      outline: none;
+      transition: border .18s ease, transform .18s ease, box-shadow .18s ease;
+    }
+
+    .field input:focus {
+      border-color: rgba(74,163,255,0.7);
+      box-shadow: 0 0 0 4px rgba(74,163,255,0.12);
+    }
+
+    .section-title {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      margin-bottom: 14px;
+    }
+
+    .section-title h2 { margin: 0; font-size: 18px; }
+    .section-title span { color: var(--muted); font-size: 13px; }
+
+    .table-wrap {
+      overflow: auto;
+      border-radius: 18px;
+      border: 1px solid rgba(255,255,255,0.07);
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      min-width: 1480px;
+      background: rgba(4, 10, 20, 0.3);
+    }
+
+    th, td {
+      padding: 14px 12px;
+      border-bottom: 1px solid rgba(255,255,255,0.06);
+      text-align: left;
+      white-space: nowrap;
+    }
+
+    th {
+      color: #cfe1ff;
+      font-size: 12px;
+      text-transform: uppercase;
+      letter-spacing: .08em;
+      background: rgba(255,255,255,0.03);
+      position: sticky;
+      top: 0;
+      z-index: 1;
+      cursor: pointer;
+      user-select: none;
+    }
+
+    th .sort-indicator {
+      opacity: .65;
+      margin-left: 6px;
+      font-size: 11px;
+    }
+
+    tbody tr {
+      transition: background .15s ease, transform .15s ease;
+      cursor: pointer;
+    }
+
+    tbody tr:hover { background: rgba(74,163,255,0.07); }
+    tbody tr.selected { background: rgba(74,163,255,0.14); }
+
+    .pill {
+      display: inline-flex;
+      align-items: center;
+      padding: 7px 10px;
+      border-radius: 999px;
+      font-weight: 700;
+      background: rgba(255,255,255,0.06);
+    }
+
+    .pill.good { color: #8ff0be; }
+    .pill.warn { color: #ffd36b; }
+    .pill.bad { color: #ff8fa4; }
+    .pill.soft {
+      color: #d58bff;
+      text-shadow: 0 0 10px rgba(213, 139, 255, 0.75), 0 0 20px rgba(159, 92, 255, 0.45);
+    }
+
+    .empty {
+      padding: 34px 18px;
+      text-align: center;
+      color: var(--muted);
+    }
+
+    .details {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 12px;
+      margin-top: 14px;
+    }
+
+    .detail-box {
+      padding: 14px;
+      border-radius: 18px;
+      background: rgba(255,255,255,0.04);
+      border: 1px solid rgba(255,255,255,0.06);
+    }
+
+    .detail-box .label {
+      color: var(--muted);
+      font-size: 12px;
+      text-transform: uppercase;
+      letter-spacing: .08em;
+      margin-bottom: 8px;
+    }
+
+    .detail-box .value {
+      font-size: 18px;
+      font-weight: 800;
+      line-height: 1.2;
+    }
+
+    .note {
+      margin-top: 12px;
+      color: var(--muted);
+      font-size: 13px;
+      line-height: 1.5;
+    }
+
+    .file-input { display: none; }
+
+    @keyframes rise {
+      from { opacity: 0; transform: translateY(10px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    body.modal-open { overflow: hidden; }
+
+    .modal-overlay {
+      position: fixed;
+      inset: 0;
+      z-index: 9999;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      background: rgba(2, 8, 18, 0.82);
+      backdrop-filter: blur(14px);
+    }
+
+    .modal-overlay.open {
+      display: flex;
+      animation: fadeIn .18s ease both;
+    }
+
+    .hltv-card {
+      width: min(1120px, 100%);
+      min-height: 620px;
+      position: relative;
+      border-radius: 24px;
+      background:
+        linear-gradient(90deg, rgba(24,31,41,0.96), rgba(12,18,28,0.96)),
+        linear-gradient(135deg, rgba(255,255,255,0.04), transparent);
+      border: 1px solid rgba(255,255,255,0.08);
+      box-shadow: 0 30px 90px rgba(0,0,0,.6);
+      overflow: hidden;
+      padding: 18px;
+    }
+
+    .modal-close {
+      position: absolute;
+      top: 14px;
+      right: 14px;
+      width: 42px;
+      height: 42px;
+      border-radius: 14px;
+      border: 0;
+      cursor: pointer;
+      background: rgba(255,255,255,0.08);
+      color: #fff;
+      font-size: 26px;
+      line-height: 1;
+      display: grid;
+      place-items: center;
+    }
+
+    .hltv-topline {
+      display: flex;
+      gap: 10px;
+      justify-content: flex-end;
+      margin-right: 56px;
+      margin-bottom: 16px;
+      flex-wrap: wrap;
+    }
+
+    .hltv-topchip {
+      padding: 8px 12px;
+      border-radius: 999px;
+      background: rgba(255,255,255,0.06);
+      color: #dbe7ff;
+      font-size: 12px;
+      border: 1px solid rgba(255,255,255,0.08);
+    }
+
+    .hltv-layout {
+      display: grid;
+      grid-template-columns: 290px 1fr;
+      gap: 16px;
+      align-items: stretch;
+    }
+
+    .player-panel {
+      background: linear-gradient(180deg, rgba(255,255,255,0.05), rgba(255,255,255,0.02));
+      border: 1px solid rgba(255,255,255,0.08);
+      border-radius: 22px;
+      padding: 18px;
+      display: flex;
+      flex-direction: column;
+      justify-content: flex-end;
+      min-height: 560px;
+      position: relative;
+      overflow: hidden;
+    }
+
+    .player-panel::before {
+      content: "";
+      position: absolute;
+      inset: auto -30px -30px auto;
+      width: 180px;
+      height: 180px;
+      border-radius: 50%;
+      background: radial-gradient(circle, rgba(74,163,255,0.18), transparent 70%);
+      pointer-events: none;
+    }
+
+    .player-flag {
+      font-size: 22px;
+      margin-bottom: 8px;
+    }
+
+    .player-avatar {
+      width: 110px;
+      height: 110px;
+      border-radius: 20px;
+      display: grid;
+      place-items: center;
+      font-size: 54px;
+      background: rgba(255,255,255,0.06);
+      border: 1px solid rgba(255,255,255,0.08);
+      margin-bottom: 14px;
+    }
+
+    .player-name {
+      font-size: 30px;
+      font-weight: 900;
+      line-height: 1;
+      margin-bottom: 8px;
+    }
+
+    .player-meta {
+      color: #b2c2db;
+      font-size: 13px;
+      margin-bottom: 16px;
+      line-height: 1.5;
+    }
+
+    .profile-btn {
+      border: 0;
+      cursor: pointer;
+      border-radius: 14px;
+      padding: 12px 16px;
+      background: linear-gradient(135deg, #1f6feb, #4aa3ff);
+      color: #fff;
+      font-weight: 800;
+    }
+
+    .stats-panel {
+      border-radius: 22px;
+      padding: 10px;
+    }
+
+    .rating-row {
+      display: grid;
+      grid-template-columns: 1fr 1.2fr 1fr;
+      gap: 12px;
+      margin-bottom: 12px;
+    }
+
+    .rating-box {
+      border-radius: 20px;
+      background: rgba(255,255,255,0.04);
+      border: 1px solid rgba(255,255,255,0.08);
+      padding: 16px;
+      min-height: 130px;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      transition: box-shadow .2s ease, border-color .2s ease, transform .2s ease;
+    }
+
+    .rating-box.center {
+      align-items: center;
+      text-align: center;
+      position: relative;
+      overflow: hidden;
+    }
+
+    .rating-box.center::before {
+      content: "";
+      position: absolute;
+      top: -20px;
+      left: 50%;
+      transform: translateX(-50%);
+      width: 220px;
+      height: 110px;
+      border-top-left-radius: 220px;
+      border-top-right-radius: 220px;
+      border: 8px solid rgba(58, 211, 76, 0.9);
+      border-bottom: 0;
+      opacity: 0.9;
+      pointer-events: none;
+    }
+
+    .rating-status {
+      font-size: 12px;
+      font-weight: 900;
+      letter-spacing: .12em;
+      margin-bottom: 6px;
+      color: #39e06f;
+    }
+
+    .rating-status.lose, .metric-status.lose { color: #ff6b7a; }
+    .rating-status.normal, .metric-status.normal { color: #ffd36b; }
+    .rating-status.good, .metric-status.good { color: #39e06f; }
+    .rating-status.soft, .metric-status.soft {
+      color: #d58bff;
+      text-shadow: 0 0 10px rgba(213, 139, 255, 0.75), 0 0 20px rgba(159, 92, 255, 0.45);
+    }
+
+    .rating-box.soft-glow {
+      border-color: rgba(213, 139, 255, 0.45);
+      box-shadow: 0 0 18px rgba(213, 139, 255, 0.12), inset 0 0 24px rgba(213, 139, 255, 0.06);
+    }
+
+    .rating-box.soft-glow::before {
+      border-color: rgba(213, 139, 255, 0.9);
+      box-shadow: 0 0 20px rgba(213, 139, 255, 0.35);
+    }
+
+    .rating-value {
+      font-size: 28px;
+      font-weight: 900;
+      color: #f6b93b;
+    }
+
+    .rating-main {
+      font-size: 54px;
+      font-weight: 1000;
+      line-height: 1;
+      margin: 6px 0 8px;
+    }
+
+    .rating-label {
+      font-size: 12px;
+      letter-spacing: .12em;
+      color: #8ea2c1;
+      font-weight: 800;
+    }
+
+    .rating-label.big {
+      color: #dbe7ff;
+    }
+
+    .metric-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 12px;
+    }
+
+    .metric-card {
+      border-radius: 18px;
+      min-height: 125px;
+      padding: 14px 16px;
+      background: rgba(255,255,255,0.04);
+      border: 1px solid rgba(255,255,255,0.08);
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      position: relative;
+      overflow: hidden;
+      transition: box-shadow .2s ease, border-color .2s ease, transform .2s ease;
+    }
+
+    .metric-card::after {
+      content: "";
+      position: absolute;
+      left: 14px;
+      right: 14px;
+      bottom: 10px;
+      height: 3px;
+      border-radius: 999px;
+      background: linear-gradient(90deg, #39e06f, rgba(57,224,111,0.15));
+      opacity: 0.9;
+    }
+
+    .metric-card.soft-glow {
+      border-color: rgba(213, 139, 255, 0.45);
+      box-shadow: 0 0 18px rgba(213, 139, 255, 0.12), inset 0 0 24px rgba(213, 139, 255, 0.06);
+    }
+
+    .metric-card.soft-glow::after {
+      background: linear-gradient(90deg, #d58bff, rgba(213, 139, 255, 0.15));
+    }
+
+    .metric-value {
+      font-size: 30px;
+      font-weight: 900;
+      line-height: 1;
+    }
+
+    .metric-label {
+      font-size: 12px;
+      letter-spacing: .12em;
+      color: #8ea2c1;
+      font-weight: 800;
+      margin-top: 4px;
+    }
+
+    .metric-status {
+      font-size: 11px;
+      font-weight: 900;
+      letter-spacing: .12em;
+      color: #39e06f;
+    }
+
+    .modal-summary {
+      margin-top: 12px;
+      color: #c7d7f2;
+      font-size: 13px;
+      line-height: 1.5;
+    }
+
+    @keyframes fadeIn {
+      from { opacity: 0; }
+      to { opacity: 1; }
+    }
+
+    @media (max-width: 1100px) {
+      .hero { grid-template-columns: 1fr; }
+      .search-row { grid-template-columns: 1fr; }
+      .stats-mini { grid-template-columns: 1fr; }
+      .details { grid-template-columns: 1fr; }
+    }
+
+    @media (max-width: 900px) {
+      .modal-body {
+        grid-template-columns: 1fr;
+      }
+
+      .modal-center {
+        min-height: auto;
+        padding: 18px;
+      }
+
+      .avatar-ring {
+        width: 98px;
+        height: 98px;
+        font-size: 44px;
+      }
+
+      .hltv-layout {
+        grid-template-columns: 1fr;
+      }
+
+      .metric-grid {
+        grid-template-columns: 1fr;
+      }
+
+      .rating-row {
+        grid-template-columns: 1fr;
+      }
+
+      .player-panel {
+        min-height: 240px;
+        align-items: center;
+        text-align: center;
+      }
+
+      .hltv-topline {
+        justify-content: flex-start;
+        margin-right: 0;
+      }
+    }
+
+    @media (max-width: 700px) {
+      .wrap { width: min(100% - 18px, 1400px); margin-top: 12px; }
+      .panel, .card { padding: 16px; border-radius: 18px; }
+      .toolbar { gap: 8px; }
+      .btn { width: 100%; justify-content: center; }
+    }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="hero">
+      <section class="panel">
+        <div class="title">
+          <h1>Stats Viewer</h1>
+          <p>Загрузи JSON-файл и смотри статистику игроков без редактирования. Поддерживаются поиск, сортировка и полная карточка игрока.</p>
+        </div>
+
+        <div class="stats-mini">
+          <div class="mini">
+            <div class="label">Игроков</div>
+            <div class="value" id="countPlayers">0</div>
+          </div>
+          <div class="mini">
+            <div class="label">Лучший KD</div>
+            <div class="value" id="bestKd">0.00</div>
+          </div>
+          <div class="mini">
+            <div class="label">Средний WINRATE</div>
+            <div class="value" id="avgWinrate">0.0%</div>
+          </div>
+        </div>
+
+        <div class="toolbar">
+          <button class="btn primary" id="importBtn">Загрузить JSON</button>
+          <button class="btn ghost" id="clearBtn">Очистить загрузку</button>
+          <input class="file-input" type="file" id="fileInput" accept="application/json" />
+        </div>
+      </section>
+
+      <section class="panel">
+        <div class="section-title">
+          <h2>Поиск игрока</h2>
+          <span>Фильтр по нику</span>
+        </div>
+
+        <div class="search-row">
+          <div class="field">
+            <label for="searchInput">Никнейм</label>
+            <input id="searchInput" type="text" placeholder="Введите ник..." autocomplete="off" />
+          </div>
+          <button class="btn primary" id="resetSortBtn" type="button">Сброс сортировки</button>
+        </div>
+
+        <div class="section-title" style="margin-bottom: 10px;">
+          <h2 style="font-size: 16px;">Выбранный игрок</h2>
+          <span id="selectedHint">Кликни по строке таблицы</span>
+        </div>
+
+        <div class="details">
+          <div class="detail-box">
+            <div class="label">Ник</div>
+            <div class="value" id="selNick">—</div>
+          </div>
+          <div class="detail-box">
+            <div class="label">KD / KAD</div>
+            <div class="value" id="selKdKad">—</div>
+          </div>
+          <div class="detail-box">
+            <div class="label">KPR / DPR / APR</div>
+            <div class="value" id="selKprDprApr">—</div>
+          </div>
+          <div class="detail-box">
+            <div class="label">SVR / Impact</div>
+            <div class="value" id="selSvrImpact">—</div>
+          </div>
+          <div class="detail-box">
+            <div class="label">Rating</div>
+            <div class="value" id="selRating">—</div>
+          </div>
+          <div class="detail-box">
+            <div class="label">Килы / Смерти / Раунды</div>
+            <div class="value" id="selKillsDeathsRounds">—</div>
+          </div>
+        </div>
+      </section>
+    </div>
+
+    <section class="card">
+      <div class="section-title">
+        <h2>Статистика игроков</h2>
+        <span id="statusText">Файл не загружен</span>
+      </div>
+
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th data-sort="nickname">Ник <span class="sort-indicator" id="ind-nickname"></span></th>
+              <th data-sort="kills">Килы <span class="sort-indicator" id="ind-kills"></span></th>
+              <th data-sort="deaths">Смерти <span class="sort-indicator" id="ind-deaths"></span></th>
+              <th data-sort="assists">Ассисты <span class="sort-indicator" id="ind-assists"></span></th>
+              <th data-sort="rounds">Раунды <span class="sort-indicator" id="ind-rounds"></span></th>
+              <th data-sort="wins">Победы <span class="sort-indicator" id="ind-wins"></span></th>
+              <th data-sort="losses">Поражения <span class="sort-indicator" id="ind-losses"></span></th>
+              <th data-sort="kd">KD <span class="sort-indicator" id="ind-kd"></span></th>
+              <th data-sort="kad">KAD <span class="sort-indicator" id="ind-kad"></span></th>
+              <th data-sort="kpr">KPR <span class="sort-indicator" id="ind-kpr"></span></th>
+              <th data-sort="dpr">DPR <span class="sort-indicator" id="ind-dpr"></span></th>
+              <th data-sort="apr">APR <span class="sort-indicator" id="ind-apr"></span></th>
+              <th data-sort="svr">SVR <span class="sort-indicator" id="ind-svr"></span></th>
+              <th data-sort="impact">Impact <span class="sort-indicator" id="ind-impact"></span></th>
+              <th data-sort="rating">Rating <span class="sort-indicator" id="ind-rating"></span></th>
+              <th data-sort="winrate">WINRATE <span class="sort-indicator" id="ind-winrate"></span></th>
+            </tr>
+          </thead>
+          <tbody id="playersTbody"></tbody>
+        </table>
+        <div id="emptyState" class="empty">Пока ничего не загружено. Нажми «Загрузить JSON» и выбери файл.</div>
+      </div>
+      <div class="note">Сайт только для просмотра: добавление, изменение и удаление отключены. Поддерживается импорт массива игроков в JSON-формате.</div>
+    </section>
+  </div>
+
+  <div class="modal-overlay" id="playerModal" aria-hidden="true">
+    <div class="hltv-card" role="dialog" aria-modal="true" aria-labelledby="modalNick">
+      <button class="modal-close" id="modalCloseBtn" type="button" aria-label="Закрыть">×</button>
+
+      <div class="hltv-topline">
+        <div class="hltv-topchip">Player profile</div>
+        <div class="hltv-topchip">Local stats</div>
+        <div class="hltv-topchip">Read only</div>
+      </div>
+
+      <div class="hltv-layout">
+        <aside class="player-panel">
+          <div class="player-flag" id="modalFlag">👤</div>
+          <div class="player-avatar">👤</div>
+          <div class="player-name" id="modalNick">—</div>
+          <div class="player-meta" id="modalSubtitle">—</div>
+          <button class="profile-btn" type="button">Player profile</button>
+        </aside>
+
+        <section class="stats-panel">
+          <div class="rating-row">
+            <div class="rating-box">
+              <div class="rating-status" id="modalLeftStatus">NORMAL</div>
+              <div class="rating-value" id="modalLeftStat">—</div>
+              <div class="rating-label" id="modalLeftLabel">KD</div>
+            </div>
+
+            <div class="rating-box center" id="ratingCenterBox">
+              <div class="rating-status" id="modalRatingStatus">GOOD</div>
+              <div class="rating-main" id="modalRating">0.00</div>
+              <div class="rating-label big">RATING</div>
+            </div>
+
+            <div class="rating-box">
+              <div class="rating-status" id="modalRightStatus">NORMAL</div>
+              <div class="rating-value" id="modalRightStat">—</div>
+              <div class="rating-label" id="modalRightLabel">KAD</div>
+            </div>
+          </div>
+
+          <div class="metric-grid">
+            <div class="metric-card">
+              <div class="metric-status" id="statusKpr">NORMAL</div>
+              <div class="metric-value" id="modalKpr">0.00</div>
+              <div class="metric-label">KPR</div>
+            </div>
+
+            <div class="metric-card">
+              <div class="metric-status" id="statusDpr">NORMAL</div>
+              <div class="metric-value" id="modalDpr">0.00</div>
+              <div class="metric-label">DPR</div>
+            </div>
+
+            <div class="metric-card">
+              <div class="metric-status" id="statusApr">NORMAL</div>
+              <div class="metric-value" id="modalApr">0.00</div>
+              <div class="metric-label">APR</div>
+            </div>
+
+            <div class="metric-card">
+              <div class="metric-status" id="statusSvr">NORMAL</div>
+              <div class="metric-value" id="modalSvr">0.0%</div>
+              <div class="metric-label">SVR</div>
+            </div>
+
+            <div class="metric-card">
+              <div class="metric-status" id="statusImpact">NORMAL</div>
+              <div class="metric-value" id="modalImpact">0.00</div>
+              <div class="metric-label">IMPACT</div>
+            </div>
+
+            <div class="metric-card">
+              <div class="metric-status" id="statusWinrate">NORMAL</div>
+              <div class="metric-value" id="modalWinrate">0.0%</div>
+              <div class="metric-label">WINRATE</div>
+            </div>
+          </div>
+
+          <div class="modal-summary" id="modalSummary">—</div>
+        </section>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const els = {
+      importBtn: document.getElementById('importBtn'),
+      clearBtn: document.getElementById('clearBtn'),
+      fileInput: document.getElementById('fileInput'),
+      searchInput: document.getElementById('searchInput'),
+      resetSortBtn: document.getElementById('resetSortBtn'),
+      tbody: document.getElementById('playersTbody'),
+      empty: document.getElementById('emptyState'),
+      countPlayers: document.getElementById('countPlayers'),
+      bestKd: document.getElementById('bestKd'),
+      avgWinrate: document.getElementById('avgWinrate'),
+      statusText: document.getElementById('statusText'),
+      selNick: document.getElementById('selNick'),
+      selKdKad: document.getElementById('selKdKad'),
+      selKprDprApr: document.getElementById('selKprDprApr'),
+      selSvrImpact: document.getElementById('selSvrImpact'),
+      selRating: document.getElementById('selRating'),
+      selKillsDeathsRounds: document.getElementById('selKillsDeathsRounds'),
+      selectedHint: document.getElementById('selectedHint'),
+
+      playerModal: document.getElementById('playerModal'),
+      modalCloseBtn: document.getElementById('modalCloseBtn'),
+      modalFlag: document.getElementById('modalFlag'),
+      modalNick: document.getElementById('modalNick'),
+      modalSubtitle: document.getElementById('modalSubtitle'),
+      modalLeftStatus: document.getElementById('modalLeftStatus'),
+      modalLeftStat: document.getElementById('modalLeftStat'),
+      modalLeftLabel: document.getElementById('modalLeftLabel'),
+      modalRatingStatus: document.getElementById('modalRatingStatus'),
+      modalRating: document.getElementById('modalRating'),
+      modalRightStatus: document.getElementById('modalRightStatus'),
+      modalRightStat: document.getElementById('modalRightStat'),
+      modalRightLabel: document.getElementById('modalRightLabel'),
+      ratingCenterBox: document.getElementById('ratingCenterBox'),
+
+      statusKpr: document.getElementById('statusKpr'),
+      statusDpr: document.getElementById('statusDpr'),
+      statusApr: document.getElementById('statusApr'),
+      statusSvr: document.getElementById('statusSvr'),
+      statusImpact: document.getElementById('statusImpact'),
+      statusWinrate: document.getElementById('statusWinrate'),
+
+      modalKpr: document.getElementById('modalKpr'),
+      modalDpr: document.getElementById('modalDpr'),
+      modalApr: document.getElementById('modalApr'),
+      modalSvr: document.getElementById('modalSvr'),
+      modalImpact: document.getElementById('modalImpact'),
+      modalWinrate: document.getElementById('modalWinrate'),
+      modalSummary: document.getElementById('modalSummary')
+    };
+
+    const sortIndicators = Object.fromEntries(
+      ['nickname','kills','deaths','assists','rounds','wins','losses','kd','kad','kpr','dpr','apr','svr','impact','rating','winrate']
+        .map(k => [k, document.getElementById(`ind-${k}`)])
+    );
+
+    let players = [];
+    let sortKey = 'kills';
+    let sortDir = 'desc';
+    let selectedNickname = null;
+
+    function toNum(value) {
+      const n = Number(value);
+      return Number.isFinite(n) && n >= 0 ? Math.floor(n) : 0;
+    }
+
+    function calcKD(kills, deaths) {
+      if (deaths === 0) return kills === 0 ? 0 : kills;
+      return kills / deaths;
+    }
+
+    function calcKAD(kills, assists, deaths) {
+      if (deaths === 0) return kills + assists;
+      return (kills + assists) / deaths;
+    }
+
+    function calcKPR(kills, rounds) {
+      return rounds === 0 ? 0 : kills / rounds;
+    }
+
+    function calcDPR(deaths, rounds) {
+      return rounds === 0 ? 0 : deaths / rounds;
+    }
+
+    function calcAPR(assists, rounds) {
+      return rounds === 0 ? 0 : assists / rounds;
+    }
+
+    function calcSVR(rounds, deaths) {
+      if (rounds === 0) return 0;
+      return (Math.max(rounds - deaths, 0) / rounds) * 100;
+    }
+
+    function calcImpact(kpr, apr) {
+      return kpr + 0.5 * apr;
+    }
+
+    function calcRating(kpr, dpr, impact) {
+      return (0.6 * kpr - 0.4 * dpr + 0.4 * impact) * 2;
+    }
+
+    function calcWinrate(wins, losses) {
+      const total = wins + losses;
+      return total === 0 ? 0 : (wins / total) * 100;
+    }
+
+    function format2(v) {
+      return Number.isFinite(v) ? v.toFixed(2) : '0.00';
+    }
+
+    function escapeHtml(str) {
+      return String(str)
+        .replaceAll('&', '&amp;')
+        .replaceAll('<', '&lt;')
+        .replaceAll('>', '&gt;')
+        .replaceAll('"', '&quot;')
+        .replaceAll("'", '&#39;');
+    }
+
+    function normalize(data) {
+      if (!Array.isArray(data)) return [];
+      return data.map(item => ({
+        nickname: String(item.nickname ?? '').trim(),
+        kills: toNum(item.kills),
+        deaths: toNum(item.deaths),
+        assists: toNum(item.assists),
+        rounds: toNum(item.rounds ?? item.round ?? item.r),
+        wins: toNum(item.wins),
+        losses: toNum(item.losses),
+        country: String(item.country ?? item.flag ?? '').trim()
+      })).filter(item => item.nickname);
+    }
+
+    function getEnhancedPlayers(list) {
+      return list.map(p => {
+        const kd = calcKD(p.kills, p.deaths);
+        const kad = calcKAD(p.kills, p.assists, p.deaths);
+        const kpr = calcKPR(p.kills, p.rounds);
+        const dpr = calcDPR(p.deaths, p.rounds);
+        const apr = calcAPR(p.assists, p.rounds);
+        const svr = calcSVR(p.rounds, p.deaths);
+        const impact = calcImpact(kpr, apr);
+        const rating = calcRating(kpr, dpr, impact);
+        const winrate = calcWinrate(p.wins, p.losses);
+        return { ...p, kd, kad, kpr, dpr, apr, svr, impact, rating, winrate };
+      });
+    }
+
+    function updateIndicators() {
+      Object.values(sortIndicators).forEach(el => el.textContent = '');
+      if (sortIndicators[sortKey]) sortIndicators[sortKey].textContent = sortDir === 'asc' ? '▲' : '▼';
+    }
+
+    function getStatusByValue(value, type = 'high') {
+      const v = Number(value);
+
+      if (type === 'kd') {
+        if (v <= 0.6) return { text: 'LOSE', cls: 'lose' };
+        if (v <= 1.1) return { text: 'NORMAL', cls: 'normal' };
+        if (v <= 1.4) return { text: 'GOOD', cls: 'good' };
+        return { text: 'SOFT', cls: 'soft' };
+      }
+
+      if (type === 'rating') {
+        if (v <= 0.5) return { text: 'LOSE', cls: 'lose' };
+        if (v <= 1.1) return { text: 'NORMAL', cls: 'normal' };
+        if (v <= 1.6) return { text: 'GOOD', cls: 'good' };
+        return { text: 'SOFT', cls: 'soft' };
+      }
+
+      if (type === 'lower_better') {
+        if (v >= 1.4) return { text: 'LOSE', cls: 'lose' };
+        if (v >= 1.05) return { text: 'NORMAL', cls: 'normal' };
+        if (v >= 0.7) return { text: 'GOOD', cls: 'good' };
+        return { text: 'SOFT', cls: 'soft' };
+      }
+
+      if (type === 'percent') {
+        if (v <= 40) return { text: 'LOSE', cls: 'lose' };
+        if (v <= 55) return { text: 'NORMAL', cls: 'normal' };
+        if (v <= 70) return { text: 'GOOD', cls: 'good' };
+        return { text: 'SOFT', cls: 'soft' };
+      }
+
+      if (v <= 0.6) return { text: 'LOSE', cls: 'lose' };
+      if (v <= 1.1) return { text: 'NORMAL', cls: 'normal' };
+      if (v <= 1.4) return { text: 'GOOD', cls: 'good' };
+      return { text: 'SOFT', cls: 'soft' };
+    }
+
+    function getDprStatus(value) {
+      const v = Number(value);
+
+      if (v >= 1.40) return { text: 'LOSE', cls: 'lose' };
+      if (v >= 1.05) return { text: 'NORMAL', cls: 'normal' };
+      if (v >= 0.70) return { text: 'GOOD', cls: 'good' };
+      return { text: 'SOFT', cls: 'soft' };
+    }
+
+    function removeStatusClasses(el) {
+      if (!el) return;
+      el.classList.remove('lose', 'normal', 'good', 'soft');
+    }
+
+    function applyStatus(el, status) {
+      removeStatusClasses(el);
+      el.classList.add(status.cls);
+      el.textContent = status.text;
+    }
+
+    function setSelectedDetails(p) {
+      els.selNick.textContent = p.nickname;
+      els.selKdKad.textContent = `${format2(p.kd)} / ${format2(p.kad)}`;
+      els.selKprDprApr.textContent = `${p.kpr.toFixed(2)} / ${p.dpr.toFixed(2)} / ${p.apr.toFixed(2)}`;
+      els.selSvrImpact.textContent = `${p.svr.toFixed(1)}% / ${p.impact.toFixed(2)}`;
+      els.selRating.textContent = p.rating.toFixed(2);
+      els.selKillsDeathsRounds.textContent = `${p.kills} / ${p.deaths} / ${p.rounds}`;
+    }
+
+    function openPlayerModal(p) {
+      els.modalFlag.textContent = p.country || '👤';
+      els.modalNick.textContent = p.nickname;
+      els.modalSubtitle.textContent = 'Полная статистика игрока';
+
+      const leftStatus = getStatusByValue(p.kd, 'kd');
+      const rightStatus = getStatusByValue(p.kad, 'high');
+      const ratingStatus = getStatusByValue(p.rating, 'rating');
+
+      els.modalLeftStat.textContent = format2(p.kd);
+      els.modalLeftLabel.textContent = 'KD';
+      els.modalRightStat.textContent = format2(p.kad);
+      els.modalRightLabel.textContent = 'KAD';
+
+      applyStatus(els.modalLeftStatus, leftStatus);
+      applyStatus(els.modalRightStatus, rightStatus);
+      applyStatus(els.modalRatingStatus, ratingStatus);
+
+      els.modalRating.textContent = p.rating.toFixed(2);
+
+      const kprStatus = getStatusByValue(p.kpr, 'high');
+      const dprStatus = getDprStatus(p.dpr);
+      const aprStatus = getStatusByValue(p.apr, 'high');
+      const svrStatus = getStatusByValue(p.svr, 'percent');
+      const impactStatus = getStatusByValue(p.impact, 'high');
+      const winrateStatus = getStatusByValue(p.winrate, 'percent');
+
+      applyStatus(els.statusKpr, kprStatus);
+      applyStatus(els.statusDpr, dprStatus);
+      applyStatus(els.statusApr, aprStatus);
+      applyStatus(els.statusSvr, svrStatus);
+      applyStatus(els.statusImpact, impactStatus);
+      applyStatus(els.statusWinrate, winrateStatus);
+
+      els.modalKpr.textContent = p.kpr.toFixed(2);
+      els.modalDpr.textContent = p.dpr.toFixed(2);
+      els.modalApr.textContent = p.apr.toFixed(2);
+      els.modalSvr.textContent = `${p.svr.toFixed(1)}%`;
+      els.modalImpact.textContent = p.impact.toFixed(2);
+      els.modalWinrate.textContent = `${p.winrate.toFixed(1)}%`;
+
+      const boxes = document.querySelectorAll('.rating-box, .metric-card');
+      boxes.forEach(box => box.classList.remove('soft-glow'));
+
+      if (leftStatus.cls === 'soft') document.querySelector('.rating-row .rating-box:nth-child(1)')?.classList.add('soft-glow');
+      if (ratingStatus.cls === 'soft') document.querySelector('.rating-row .rating-box:nth-child(2)')?.classList.add('soft-glow');
+      if (rightStatus.cls === 'soft') document.querySelector('.rating-row .rating-box:nth-child(3)')?.classList.add('soft-glow');
+
+      const metricBoxes = document.querySelectorAll('.metric-card');
+      const metricStatuses = [kprStatus, dprStatus, aprStatus, svrStatus, impactStatus, winrateStatus];
+      metricBoxes.forEach((box, i) => {
+        if (metricStatuses[i].cls === 'soft') box.classList.add('soft-glow');
+      });
+
+      els.modalSummary.innerHTML = `
+        <strong>${escapeHtml(p.nickname)}</strong>:
+        ${p.kills} килов, ${p.deaths} смертей, ${p.assists} ассистов,
+        ${p.rounds} раундов. Rating: <strong>${p.rating.toFixed(2)}</strong>.
+      `;
+
+      els.playerModal.classList.add('open');
+      els.playerModal.setAttribute('aria-hidden', 'false');
+      document.body.classList.add('modal-open');
+    }
+
+    function closePlayerModal() {
+      els.playerModal.classList.remove('open');
+      els.playerModal.setAttribute('aria-hidden', 'true');
+      document.body.classList.remove('modal-open');
+    }
+
+    function render(list) {
+      els.tbody.innerHTML = '';
+
+      if (!players.length) {
+        els.empty.style.display = 'block';
+        els.empty.textContent = 'Пока ничего не загружено. Нажми «Загрузить JSON» и выбери файл.';
+      } else if (!list.length) {
+        els.empty.style.display = 'block';
+        els.empty.textContent = 'Ничего не найдено по этому запросу.';
+      } else {
+        els.empty.style.display = 'none';
+      }
+
+      const totalPlayers = players.length;
+      const allEnhanced = getEnhancedPlayers(players);
+      const bestKd = totalPlayers ? Math.max(...allEnhanced.map(p => p.kd)) : 0;
+      const avgWinrate = totalPlayers ? allEnhanced.reduce((s, p) => s + p.winrate, 0) / totalPlayers : 0;
+
+      els.countPlayers.textContent = totalPlayers;
+      els.bestKd.textContent = format2(bestKd);
+      els.avgWinrate.textContent = avgWinrate.toFixed(1) + '%';
+      els.statusText.textContent = totalPlayers ? `Загружено: ${totalPlayers} игроков` : 'Файл не загружен';
+
+      list.forEach(p => {
+        const tr = document.createElement('tr');
+        if (p.nickname === selectedNickname) tr.classList.add('selected');
+
+        const winrateClass = p.winrate >= 70 ? 'soft' : p.winrate >= 60 ? 'good' : p.winrate >= 45 ? 'normal' : 'bad';
+        const svrClass = p.svr >= 75 ? 'soft' : p.svr >= 60 ? 'good' : p.svr >= 40 ? 'normal' : 'bad';
+
+        tr.innerHTML = `
+          <td><strong>${escapeHtml(p.nickname)}</strong></td>
+          <td>${p.kills}</td>
+          <td>${p.deaths}</td>
+          <td>${p.assists}</td>
+          <td>${p.rounds}</td>
+          <td>${p.wins}</td>
+          <td>${p.losses}</td>
+          <td>${format2(p.kd)}</td>
+          <td>${format2(p.kad)}</td>
+          <td>${p.kpr.toFixed(2)}</td>
+          <td>${p.dpr.toFixed(2)}</td>
+          <td>${p.apr.toFixed(2)}</td>
+          <td><span class="pill ${svrClass}">${p.svr.toFixed(1)}%</span></td>
+          <td>${p.impact.toFixed(2)}</td>
+          <td>${p.rating.toFixed(2)}</td>
+          <td><span class="pill ${winrateClass}">${p.winrate.toFixed(1)}%</span></td>
+        `;
+
+        tr.addEventListener('click', () => selectPlayer(p.nickname));
+        els.tbody.appendChild(tr);
+      });
+    }
+
+    function applySort() {
+      const q = els.searchInput.value.trim().toLowerCase();
+      const filtered = players.filter(p => p.nickname.toLowerCase().includes(q));
+      const enhanced = getEnhancedPlayers(filtered);
+
+      enhanced.sort((a, b) => {
+        let av = a[sortKey];
+        let bv = b[sortKey];
+
+        if (sortKey === 'nickname') {
+          av = a.nickname.toLowerCase();
+          bv = b.nickname.toLowerCase();
+        }
+
+        if (typeof av === 'string') {
+          return sortDir === 'asc' ? av.localeCompare(bv) : bv.localeCompare(av);
+        }
+
+        return sortDir === 'asc' ? av - bv : bv - av;
+      });
+
+      render(enhanced);
+      updateIndicators();
+    }
+
+    function applyFilter() {
+      applySort();
+    }
+
+    function selectPlayer(nickname) {
+      selectedNickname = nickname;
+      const p = getEnhancedPlayers(players).find(x => x.nickname === nickname);
+      if (!p) return;
+
+      setSelectedDetails(p);
+      els.selectedHint.textContent = 'Выбран игрок из таблицы';
+      openPlayerModal(p);
+      applyFilter();
+    }
+
+    els.importBtn.addEventListener('click', () => els.fileInput.click());
+
+    els.fileInput.addEventListener('change', async () => {
+      const file = els.fileInput.files?.[0];
+      if (!file) return;
+
+      try {
+        const text = await file.text();
+        const data = JSON.parse(text);
+        players = normalize(data);
+        selectedNickname = null;
+        closePlayerModal();
+
+        els.selNick.textContent = '—';
+        els.selKdKad.textContent = '—';
+        els.selKprDprApr.textContent = '—';
+        els.selSvrImpact.textContent = '—';
+        els.selRating.textContent = '—';
+        els.selKillsDeathsRounds.textContent = '—';
+        els.selectedHint.textContent = 'Кликни по строке таблицы';
+        els.searchInput.value = '';
+
+        applyFilter();
+        alert('Файл успешно загружен.');
+      } catch {
+        alert('Не удалось прочитать JSON-файл.');
+      } finally {
+        els.fileInput.value = '';
+      }
+    });
+
+    els.clearBtn.addEventListener('click', () => {
+      players = [];
+      selectedNickname = null;
+      closePlayerModal();
+      els.searchInput.value = '';
+      els.selNick.textContent = '—';
+      els.selKdKad.textContent = '—';
+      els.selKprDprApr.textContent = '—';
+      els.selSvrImpact.textContent = '—';
+      els.selRating.textContent = '—';
+      els.selKillsDeathsRounds.textContent = '—';
+      els.selectedHint.textContent = 'Кликни по строке таблицы';
+      render([]);
+      updateIndicators();
+    });
+
+    els.searchInput.addEventListener('input', () => {
+      selectedNickname = null;
+      closePlayerModal();
+      els.selectedHint.textContent = 'Кликни по строке таблицы';
+      applyFilter();
+    });
+
+    document.querySelectorAll('th[data-sort]').forEach(th => {
+      th.addEventListener('click', () => {
+        const key = th.dataset.sort;
+        if (sortKey === key) {
+          sortDir = sortDir === 'asc' ? 'desc' : 'asc';
+        } else {
+          sortKey = key;
+          sortDir = key === 'nickname' ? 'asc' : 'desc';
+        }
+        applySort();
+      });
+    });
+
+    els.resetSortBtn.addEventListener('click', () => {
+      sortKey = 'kills';
+      sortDir = 'desc';
+      applySort();
+    });
+
+    els.modalCloseBtn.addEventListener('click', closePlayerModal);
+
+    els.playerModal.addEventListener('click', (e) => {
+      if (e.target === els.playerModal) closePlayerModal();
+    });
+
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') closePlayerModal();
+    });
+
+    updateIndicators();
+    render([]);
+  </script>
+</body>
+</html>
